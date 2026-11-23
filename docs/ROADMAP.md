@@ -87,12 +87,12 @@ This document tracks all completed engineering phases and commits on `main`, alo
 
 ### Phase 4 — Sensors, Calibration & Dynamic Perception (`crates/unrust-it-perception`)
 
-#### Milestone 4A — Calibration Bundle & Eye-to-Hand / Eye-in-Hand Mounting
+#### Milestone 4A — Calibration Bundle & Eye-to-Hand / Eye-in-Hand Mounting ✅ Complete
 - **Deliverables**:
-  - `CalibrationBundle` parsers for **TOML**, **JSON**, and **OpenCV/ROS XML** (via `roxmltree`, with optional YAML).
-  - Intrinsics models (Pinhole, Brown-Conrady, Kannala-Brandt, LiDAR beam tables, Radar FOV/Doppler, time offset `dt_offset_s`).
-  - Automatic mounting into `MultiRobotModel::frame_graph` as world-fixed (Eye-to-Hand) or link-attached (Eye-in-Hand) frames, plus load-time SoA `RayLutF32` precomputation.
-- **Exit Criteria**: Calibration round-trip accuracy tests against analytical distortion projections and Eye-in-Hand FK validation.
+  - New [`crates/unrust-it-perception`](../crates/unrust-it-perception/Cargo.toml) crate with [`CalibrationBundle`](../crates/unrust-it-perception/src/calibration.rs) parsers/serializers for **TOML**, **JSON**, and **OpenCV/ROS XML** (`<opencv_storage>` via `roxmltree`).
+  - Exact `f64` intrinsics in [`intrinsics.rs`](../crates/unrust-it-perception/src/intrinsics.rs): **Pinhole**, **Brown-Conrady** (`k1..k3, p1..p2`), **Kannala-Brandt** fisheye (`k1..k4`), 2D/3D **LiDAR** beam tables, **mmWave Radar** FOV/Doppler, and per-sensor `dt_offset_s`.
+  - Automatic `CalibrationBundle::mount_into_model` into `MultiRobotModel::frame_graph` for **Eye-to-Hand** (world/fixture) and **Eye-in-Hand** (moving link with analytical Jacobian linear velocity) plus load-time `wide::f32x8`-padded SoA [`RayLutF32`](../crates/unrust-it-perception/src/ray_lut.rs) precomputation.
+- **Exit Criteria**: Analytical distortion round-trip (`project` ↔ `unproject_ray`), decimated SIMD `RayLutF32`, TOML/JSON/OpenCV XML parsing, and Eye-to-Hand / Eye-in-Hand FK + Jacobian finite-difference validation tests pass.
 
 #### Milestone 4B — Zero-Copy Observations, Deskewing & SIMD Self-Filter
 - **Deliverables**:

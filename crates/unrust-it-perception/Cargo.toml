@@ -1,0 +1,21 @@
+[package]
+name = "unrust-it-perception"
+description = "Sensor calibration, Eye-to-Hand/Eye-in-Hand frame mounting, SIMD RayLutF32, and dynamic perception for unrust-it"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+nalgebra.workspace = true
+roxmltree.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+unrust-it.workspace = true
+wide.workspace = true
+
+[dev-dependencies]
+approx.workspace = true
+unrust-it-urdf.workspace = true

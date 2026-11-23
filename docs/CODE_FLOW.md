@@ -39,7 +39,16 @@ This reference maps every file in the workspace and walks through the five prima
 | [`src/world.rs`](../crates/unrust-it-io/src/world.rs) | `WorldSpec` (TOML/JSON + relative URDF/SRDF path resolution) -> `WorldSpec::compile()` -> `CompiledWorld` (`WorldScene`) |
 | [`src/trajectory_io.rs`](../crates/unrust-it-io/src/trajectory_io.rs) | `TrajectorySetSpec`, `RobotTrajectoriesSpec`, `TrajectorySpec`, `TrajectoryFrameSpec`, `SubframeSpec`, `ReferenceFrame`, `SubframeRole`, `resolve_trajectory_set`, and `resolve_trajectory_set_with_model` |
 
-### 1.4 `apps/visualizer` (Desktop Studio & Headless Exporter)
+### 1.4 `crates/unrust-it-perception` (Sensors, Calibration & Dynamic Perception)
+
+| File | Responsibility & Key Types |
+| :--- | :--- |
+| [`src/error.rs`](../crates/unrust-it-perception/src/error.rs) | `PerceptionError` (I/O, TOML/JSON/XML parse, validation, unknown Eye-to-Hand frame / Eye-in-Hand link) |
+| [`src/intrinsics.rs`](../crates/unrust-it-perception/src/intrinsics.rs) | `CameraModel` (`Pinhole`, `BrownConrady`, `KannalaBrandt`), `CameraIntrinsics` (`project`/`unproject_ray`), `LidarIntrinsics`, `RadarIntrinsics`, `SensorIntrinsics` |
+| [`src/ray_lut.rs`](../crates/unrust-it-perception/src/ray_lut.rs) | Load-time `wide::f32x8`-padded SoA `RayLutF32` (`from_camera`, `from_camera_decimated`, `from_lidar`, `project_f32x8`) |
+| [`src/calibration.rs`](../crates/unrust-it-perception/src/calibration.rs) | `CalibrationBundle` (TOML, JSON, OpenCV XML), `SensorMount` (`EyeToHand`, `EyeInHand`), `MountedSensorRig`, `MountedSensor::linear_velocity_world` |
+
+### 1.5 `apps/visualizer` (Desktop Studio & Headless Exporter)
 
 | File | Responsibility |
 | :--- | :--- |

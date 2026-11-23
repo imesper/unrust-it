@@ -3859,6 +3859,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "unrust-it-perception"
+version = "0.1.0"
+dependencies = [
+ "approx",
+ "nalgebra",
+ "roxmltree",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "toml",
+ "unrust-it",
+ "unrust-it-urdf",
+ "wide",
+]
+
+[[package]]
 name = "unrust-it-urdf"
 version = "0.1.0"
 dependencies = [
