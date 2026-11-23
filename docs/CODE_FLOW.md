@@ -46,7 +46,10 @@ This reference maps every file in the workspace and walks through the five prima
 | [`src/error.rs`](../crates/unrust-it-perception/src/error.rs) | `PerceptionError` (I/O, TOML/JSON/XML parse, validation, unknown Eye-to-Hand frame / Eye-in-Hand link) |
 | [`src/intrinsics.rs`](../crates/unrust-it-perception/src/intrinsics.rs) | `CameraModel` (`Pinhole`, `BrownConrady`, `KannalaBrandt`), `CameraIntrinsics` (`project`/`unproject_ray`), `LidarIntrinsics`, `RadarIntrinsics`, `SensorIntrinsics` |
 | [`src/ray_lut.rs`](../crates/unrust-it-perception/src/ray_lut.rs) | Load-time `wide::f32x8`-padded SoA `RayLutF32` (`from_camera`, `from_camera_decimated`, `from_lidar`, `project_f32x8`) |
-| [`src/calibration.rs`](../crates/unrust-it-perception/src/calibration.rs) | `CalibrationBundle` (TOML, JSON, OpenCV XML), `SensorMount` (`EyeToHand`, `EyeInHand`), `MountedSensorRig`, `MountedSensor::linear_velocity_world` |
+| [`src/calibration.rs`](../crates/unrust-it-perception/src/calibration.rs) | `CalibrationBundle` (TOML, JSON, OpenCV XML), `SensorMount` (`EyeToHand`, `EyeInHand`), `MountedSensorRig`, `MountedSensor::linear_velocity_world(_with_scratch)` |
+| [`src/observation.rs`](../crates/unrust-it-perception/src/observation.rs) | Zero-copy `SensorObservation<'a>` (`DepthU16`, `DepthF32`, `OrganizedCloud`, `LidarScan`, `RadarFrame`, `CompensatedRadarDetection`) |
+| [`src/history.rs`](../crates/unrust-it-perception/src/history.rs) | 256-slot 1 kHz `JointStateHistory`, `EgoMotionScratch`, `deskew_lidar_scan_into`, and `compensate_radar_frame_into` |
+| [`src/self_filter.rs`](../crates/unrust-it-perception/src/self_filter.rs) | 3-stage branchless `wide::f32x8` SIMD `RobotSelfFilter`, `FilteredCloudSoA`, and `PointTag::{Invalid, ObstacleHit, FreeOnlyHitRobot}` |
 
 ### 1.5 `apps/visualizer` (Desktop Studio & Headless Exporter)
 

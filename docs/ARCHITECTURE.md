@@ -36,7 +36,7 @@ flowchart TB
     subgraph IO_Percep["I/O & Perception Crates"]
         URDF["crates/unrust-it-urdf (Implemented)<br/>URDF / SRDF Parser + Multi-Tier SSV/Convex"]
         IO["crates/unrust-it-io (Implemented P3C)<br/>WorldSpec + TrajectorySetSpec (TOML / JSON)"]
-        PER["crates/unrust-it-perception (4A Implemented; 4B-4C Planned)<br/>CalibrationBundle / RayLutF32 / Self-Filter / DynamicVoxelGrid + CV-EKF"]
+        PER["crates/unrust-it-perception (4A-4B Implemented; 4C Planned)<br/>CalibrationBundle / RayLutF32 / Deskew + Doppler / SIMD Self-Filter / DynamicVoxelGrid + CV-EKF"]
     end
 
     subgraph Kernel["crates/unrust-it (Core Kernel — Pure Rust, GUI/IO-Free)"]

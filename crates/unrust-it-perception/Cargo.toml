@@ -18,4 +18,5 @@ wide.workspace = true
 
 [dev-dependencies]
 approx.workspace = true
+parry3d.workspace = true
 unrust-it-urdf.workspace = true

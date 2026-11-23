@@ -25,7 +25,7 @@
 | **`unrust-it-urdf`** | [`crates/unrust-it-urdf`](crates/unrust-it-urdf/Cargo.toml) | URDF & MoveIt SRDF parser with automatic multi-tier sphere/capsule/convex collision decomposition & built-in presets (**Implemented**, GUI-free) |
 | **`unrust-it-io`** | [`crates/unrust-it-io`](crates/unrust-it-io/Cargo.toml) | `serde`-isolated TOML/JSON `WorldSpec` compiler -> `WorldScene` & per-robot ordered `TrajectorySetSpec` (frames & recursive subframes) (**Implemented**) |
 | **`unrust-it-visualizer`** | [`apps/visualizer`](apps/visualizer/Cargo.toml) | Native `eframe`/`egui 0.37` + zero-copy `wgpu 30` Desktop Engineering Studio, offscreen CI renderer, and headless JSON/HTML scenario exporter (**Implemented**) |
-| **`unrust-it-perception`** | [`crates/unrust-it-perception`](crates/unrust-it-perception/Cargo.toml) | Sensor calibration (`CalibrationBundle` TOML/JSON/OpenCV XML), Pinhole/Brown-Conrady/Kannala-Brandt/LiDAR/Radar intrinsics, Eye-to-Hand & Eye-in-Hand mounting, and SIMD `RayLutF32` (**Milestone 4A Implemented**; 4B/4C planned) |
+| **`unrust-it-perception`** | [`crates/unrust-it-perception`](crates/unrust-it-perception/Cargo.toml) | Sensor calibration (`CalibrationBundle` TOML/JSON/OpenCV XML), Eye-to-Hand/Eye-in-Hand mounting, SIMD `RayLutF32`, zero-copy observations, 256-slot `JointStateHistory` deskewing, Radar Doppler compensation, and `f32x8` SIMD self-filter (**Milestones 4A–4B Implemented**; 4C planned) |
 
 Core robotics crates (`unrust-it`, `unrust-it-urdf`) intentionally contain **no GUI, windowing, `serde`, or runtime-framework dependencies**.
 

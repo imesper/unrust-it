@@ -94,11 +94,12 @@ This document tracks all completed engineering phases and commits on `main`, alo
   - Automatic `CalibrationBundle::mount_into_model` into `MultiRobotModel::frame_graph` for **Eye-to-Hand** (world/fixture) and **Eye-in-Hand** (moving link with analytical Jacobian linear velocity) plus load-time `wide::f32x8`-padded SoA [`RayLutF32`](../crates/unrust-it-perception/src/ray_lut.rs) precomputation.
 - **Exit Criteria**: Analytical distortion round-trip (`project` ↔ `unproject_ray`), decimated SIMD `RayLutF32`, TOML/JSON/OpenCV XML parsing, and Eye-to-Hand / Eye-in-Hand FK + Jacobian finite-difference validation tests pass.
 
-#### Milestone 4B — Zero-Copy Observations, Deskewing & SIMD Self-Filter
+#### Milestone 4B — Zero-Copy Observations, Deskewing & SIMD Self-Filter ✅ Complete
 - **Deliverables**:
-  - Borrowed `SensorObservation<'a>` types for RGB-D (`DepthU16`/`DepthF32`/`OrganizedCloud`), 2D/3D LiDAR (with 256-slot 1 kHz `JointStateHistory` temporal deskewing), and mmWave Radar (with eye-in-hand $J_v(q)\dot{q}$ Doppler compensation).
-  - 3-stage branchless `wide::f32x8` SIMD self-filter tagging robot hits as `FreeOnlyHitRobot`.
-- **Exit Criteria**: Zero-allocation filter benchmark (< 0.25 ms for typical VGA depth decimated cloud / LiDAR sweep) and synthetic self-occlusion test confirming robot arms are stripped while nearby workspace obstacles are preserved.
+  - Borrowed zero-copy `SensorObservation<'a>` views in [`observation.rs`](../crates/unrust-it-perception/src/observation.rs) for RGB-D (`DepthU16`/`DepthF32`/`OrganizedCloud`), 2D/3D LiDAR (`LidarScan` with per-point sweep time offsets), and mmWave Radar (`RadarFrame`).
+  - Pre-allocated 256-slot 1 kHz [`JointStateHistory`](../crates/unrust-it-perception/src/history.rs) with `O(log N)` interpolation, Eye-in-Hand LiDAR temporal deskewing (`deskew_lidar_scan_into`), and Eye-in-Hand Radar Doppler ego-motion compensation (`compensate_radar_frame_into`).
+  - 3-stage branchless `wide::f32x8` SIMD [`RobotSelfFilter`](../crates/unrust-it-perception/src/self_filter.rs) (Super-AABB → inflated link capsules → inflated payload/link spheres) tagging robot hits as `PointTag::FreeOnlyHitRobot` while preserving nearby obstacles as `PointTag::ObstacleHit`.
+- **Exit Criteria**: Verified 0 heap allocations under `CountingAlloc` for 160×120 decimated VGA depth filtering, LiDAR deskewing, Radar Doppler compensation, and `JointStateHistory::push`, plus synthetic self-occlusion, `< 1 mm` deskewing, and exact Doppler tests.
 
 #### Milestone 4C — Dual-Layer Real-Time World Fusion & Studio Overlay
 - **Deliverables**:

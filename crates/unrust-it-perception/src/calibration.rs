@@ -523,15 +523,37 @@ impl MountedSensor {
             return Ok(Vector3::zeros());
         }
         let mut jac = DMatrix::zeros(6, dof);
-        model.geometric_jacobian(tf_buf, self.frame_id, jac.as_view_mut())?;
+        self.linear_velocity_world_with_scratch(model, tf_buf, dq, &mut jac)
+    }
+
+    /// Zero-allocation variant of [`Self::linear_velocity_world`] using a caller-owned `6 × dof`
+    /// Jacobian scratchpad.
+    pub fn linear_velocity_world_with_scratch(
+        &self,
+        model: &MultiRobotModel,
+        tf_buf: &TransformBuffer,
+        dq: &[f64],
+        jac_scratch: &mut DMatrix<f64>,
+    ) -> Result<Vector3<f64>, PerceptionError> {
+        let dof = model.dof();
+        if dq.len() != dof {
+            return Err(PerceptionError::Robot(unrust_it::RobotError::WrongDof {
+                expected: dof,
+                actual: dq.len(),
+            }));
+        }
+        if self.parent_link.is_none() {
+            return Ok(Vector3::zeros());
+        }
+        model.geometric_jacobian(tf_buf, self.frame_id, jac_scratch.as_view_mut())?;
         let mut vx = 0.0_f64;
         let mut vy = 0.0_f64;
         let mut vz = 0.0_f64;
         for col in 0..dof {
             let dqk = dq[col];
-            vx += jac[(0, col)] * dqk;
-            vy += jac[(1, col)] * dqk;
-            vz += jac[(2, col)] * dqk;
+            vx += jac_scratch[(0, col)] * dqk;
+            vy += jac_scratch[(1, col)] * dqk;
+            vz += jac_scratch[(2, col)] * dqk;
         }
         Ok(Vector3::new(vx, vy, vz))
     }
