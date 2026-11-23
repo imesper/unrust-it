@@ -45,7 +45,7 @@ flowchart TB
         K_Man["manifold + trajectory<br/>ClosedChainGraspConstraint<br/>CubicSplinePath, TOPP-RA, JerkLimited"]
         K_Ctrl["control + planner<br/>1 kHz ReactiveServoController (Priority QP-CBF)<br/>RrtPlanner, TwoStageApproachPlanner"]
         K_Batch["batch (f32) + rollout.wgsl<br/>FlatRobotModelF32, EsdfGridF32, CpuSimdBatchBackend<br/>WgpuBatchBackend, GpuRobotContext, BatchIkSolver, BatchMppiOptimizer"]
-        K_Pipe["pipeline (Planned P3)<br/>SyncPipeline & Lock-Free SplitPipeline (1 kHz RT + 1-50 Hz Planner)"]
+        K_Pipe["pipeline (Implemented P3D)<br/>SyncPipeline & Wait-Free SplitPipeline (1 kHz RT + 1-50 Hz Planner)"]
     end
 
     Studio --> URDF
@@ -82,6 +82,7 @@ flowchart TB
 | [`control`](../crates/unrust-it/src/control.rs) | `f64` | 1 kHz `ReactiveServoController`: multi-arm prioritized differential IK, closed-chain stabilization, tangential curl deadlock breaking, velocity-damper joint bounds, and Dykstra-projected QP CBF safety inequalities. |
 | [`planner`](../crates/unrust-it/src/planner.rs) | `f64` / `f32` | `RrtPlanner` (bidirectional flat-arena RRT-Connect with shortcutting and `Target::MultiPose`) and `TwoStageApproachPlanner` (Stage 1 global MPPI/RRT + Stage 2 exact `GeometryTier::Convex` CBF convergence). |
 | [`scene`](../crates/unrust-it/src/scene.rs) | `f64` / `f32` | Unified `WorldScene` owner with generational `ObstacleHandle`s, atomic BVH/rule updates, `batch_update`, and dirty-region `EsdfGridF32` re-carving. |
+| [`pipeline`](../crates/unrust-it/src/pipeline.rs) | `f64` | Composable stage traits (`PerceptionIngest`, `TrajectoryMonitor`, `GlobalPlannerStage`, `TimeParameterizerStage`, `ReactiveSafetyFilter`, `CommandSink`), wait-free SPSC `TripleBuffer`, deterministic `SyncPipeline`, and lock-free dual-rate `SplitPipeline` (`RtPipelineHandle` + `PlannerHandle`). |
 | [`batch`](../crates/unrust-it/src/batch.rs) + [`rollout.wgsl`](../crates/unrust-it/src/rollout.wgsl) | `f32` | `FlatRobotModelF32`, `EsdfGridF32` (with `clear`, `carve_shape`, `carve_collision_environment`), `CpuSimdBatchBackend` (`wide::f32x8` + `rayon`), `WgpuBatchBackend` (`wgpu 30`, <= 8 storage buffers for WebGPU parity), persistent `GpuRobotContext` (with `update_esdf`), `BatchIkSolver`, and `BatchMppiOptimizer` (with `optimize_with_trace`). |
 
 ### 3.2 URDF/SRDF Ingestion (`crates/unrust-it-urdf`)
@@ -148,16 +149,16 @@ Designed to ingest physical sensor streams with **zero dynamic allocation** in t
    - **1 kHz `f64` CBF Layer**: Near-field ROI voxel clustering ($\le 48$ convex primitives) + 6-state Constant-Velocity EKF (`CV-EKF`) multi-target Radar/LiDAR tracker published via a lock-free triple buffer into `CollisionEnvironment`, feeding a **velocity-compensated CBF inequality**:
      $$J_{\text{dist}}(q)\,\dot{q} \ge -\gamma\,(d - d_{\min}) + \max\!\bigl(0,\, \mathbf{n}_{\text{world}} \cdot \dot{\mathbf{x}}_{\text{obs}}\bigr) + \sigma_{v,\text{obs}}$$
 
-### 5.3 Composable Dual-Rate Pipeline (`unrust_it::pipeline`)
+### 5.3 Composable Dual-Rate Pipeline (`unrust_it::pipeline`, Milestone 3D ✅ Complete)
 
-While direct use of low-level structs (`TransformBuffer`, `CollisionWorkspace`, `ReactiveServoController`) remains first-class, `unrust_it::pipeline` will add trait-based composable execution without requiring `tokio`:
+While direct use of low-level structs (`TransformBuffer`, `CollisionWorkspace`, `ReactiveServoController`) remains first-class, `unrust_it::pipeline` provides trait-based composable execution without external async runtimes:
 
 ```text
 PerceptionIngest ─▶ WorldScene ─▶ TrajectoryMonitor ─▶ GlobalPlannerStage ─▶ TimeParameterizerStage ─▶ ReactiveSafetyFilter ─▶ CommandSink
 ```
 
-- **`SyncPipeline::tick(dt)`**: Deterministic single-thread runner for unit tests, discrete-time simulation, and Phase 2D Studio playback.
-- **`SplitPipeline`**: Lock-free `ArcSwap` / triple-buffer bridge isolating a **1 kHz hard-RT safety thread** (trajectory sampling + priority QP-CBF, strictly zero-alloc) from **1–50 Hz background planner & perception workers** (supporting mid-flight horizon invalidation checks and hot-swappable global planners).
+- **`SyncPipeline::tick(dt)`**: Deterministic single-thread runner for reproducible tests, discrete-time simulation, and replay harnesses.
+- **`SplitPipeline`**: Wait-free SPSC `TripleBuffer` bridge isolating a **zero-allocation 1 kHz hard-RT handle (`RtPipelineHandle::tick`)** (trajectory sampling + `CbfSafetyFilter` QP-CBF + pre-allocated `CommandSink` + telemetry publication) from a **1–50 Hz background planner thread (`PlannerHandle`)** with `LookaheadTrajectoryMonitor` horizon invalidation checks and automatic obstacle-avoidance replanning.
 
 ### 5.4 Mobile Robots & Mobile Manipulators (`nq` / `nv` Separation)
 

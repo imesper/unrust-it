@@ -8,10 +8,12 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::f64::consts::PI;
 use unrust_it::{
-    AllowedCollisionMatrix, AttachedPayload, ClosedChainGraspConstraint, CollisionEnvironment,
-    Configuration, CubicSplinePath, GeometryTier, JerkLimitedTrajectory, JointLimit, LinkGeometry,
-    MultiRobotModel, ReactiveServoConfig, ReactiveServoController, RobotId, ServoTarget,
-    ToppraTrajectory,
+    AllowedCollisionMatrix, AttachedPayload, CbfSafetyFilter, ClosedChainGraspConstraint,
+    CollisionEnvironment, Configuration, CubicSplinePath, GeometryTier, JerkLimitedTrajectory,
+    JointLimit, LinkGeometry, LookaheadTrajectoryMonitor, MultiRobotModel, NullPerception,
+    PipelineGoal, ReactiveServoConfig, ReactiveServoController, RingCommandSink, RobotId,
+    RrtGlobalPlannerStage, ServoTarget, SplitPipeline, SplitPipelineConfig,
+    ToppraParameterizerStage, ToppraTrajectory, WorldScene,
 };
 
 struct CountingAlloc;
@@ -352,4 +354,87 @@ fn hot_paths_execute_with_zero_heap_allocations() {
             otg.sample_into(t, &mut pos, &mut vel, &mut acc, &mut jerk);
         }
     });
+}
+
+#[test]
+fn split_pipeline_rt_tick_performs_zero_heap_allocations() {
+    let (model, env, _, _) = build_workcell();
+    let dof = model.dof();
+    let q_start = Configuration::new(vec![0.1, 0.4, 0.3, -0.1, 0.4, 0.3]);
+    let q_goal = Configuration::new(vec![0.4, 0.5, 0.4, -0.4, 0.5, 0.4]);
+
+    let scene = WorldScene::new(model.clone(), env.clone());
+    let filter = CbfSafetyFilter::new(
+        &model,
+        &env,
+        ReactiveServoConfig {
+            safety_margin: 0.01,
+            cbf_activation_distance: 0.15,
+            ..Default::default()
+        },
+        6.0,
+    );
+    let sink = RingCommandSink::with_capacity(256, dof);
+
+    let (mut rt, planner) = SplitPipeline::spawn(
+        scene,
+        q_start,
+        NullPerception,
+        LookaheadTrajectoryMonitor::default(),
+        RrtGlobalPlannerStage::default(),
+        ToppraParameterizerStage::default(),
+        filter,
+        sink,
+        SplitPipelineConfig {
+            planner_period: std::time::Duration::from_millis(5),
+            integrate_state: true,
+            clamp_to_limits: true,
+        },
+    )
+    .expect("spawn SplitPipeline");
+
+    planner
+        .set_goal(PipelineGoal::JointTarget(q_goal))
+        .expect("set initial goal");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(4);
+    while rt.active_plan_id() < 1 {
+        assert!(std::time::Instant::now() < deadline, "timed out waiting for plan 1");
+        rt.tick(0.001).expect("warmup tick");
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+
+    // Warm up one tick after plan 1 settled
+    rt.tick(0.001).expect("warmup tick");
+
+    assert_zero_allocs("RtPipelineHandle::tick (steady 1 kHz)", || {
+        for _ in 0..50 {
+            rt.tick(0.001).expect("steady rt tick");
+        }
+    });
+
+    // Submit a new goal, wait until background thread publishes plan_id == 2 into TripleBuffer
+    // without calling rt.tick(), then assert acquiring & stepping the brand-new packet performs 0 allocs.
+    let q_goal_2 = Configuration::new(vec![-0.2, 0.5, 0.35, 0.2, 0.5, 0.35]);
+    planner
+        .set_goal(PipelineGoal::JointTarget(q_goal_2))
+        .expect("set goal 2");
+    let deadline2 = std::time::Instant::now() + std::time::Duration::from_secs(4);
+    while planner.stats().latest_plan_id < 2 {
+        assert!(
+            std::time::Instant::now() < deadline2,
+            "timed out waiting for plan 2"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+
+    let mut acquired_report = None;
+    assert_zero_allocs("RtPipelineHandle::tick (acquire new packet + step)", || {
+        acquired_report = Some(rt.tick(0.001).expect("acquire rt tick"));
+    });
+    assert!(
+        acquired_report.expect("report recorded").acquired_new_packet,
+        "expected RT tick to wait-free acquire newly published control packet"
+    );
+
+    planner.shutdown();
 }

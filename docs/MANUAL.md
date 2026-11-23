@@ -167,6 +167,50 @@ fn control_loop_step(
 
 For dual-arm cooperative manipulation carrying one rigid object, pass `Some(&ClosedChainGraspConstraint::new_rigid(...))` as the `manifold` argument to enforce relative end-effector loop closure inside the servo step.
 
+### 2.6 Composable Single-Thread & Dual-Rate Pipelines (`unrust_it::pipeline`)
+
+When orchestrating continuous planning + 1 kHz reactive safety across time, choose between **`SyncPipeline`** (deterministic single-thread `tick(dt)` for simulation/replay) and **`SplitPipeline`** (wait-free 1 kHz `RtPipelineHandle` + background `PlannerHandle`):
+
+```rust,no_run
+use std::time::Duration;
+use unrust_it::{
+    CbfSafetyFilter, Configuration, LookaheadTrajectoryMonitor, NullPerception, PipelineGoal,
+    ReactiveServoConfig, RingCommandSink, RrtGlobalPlannerStage, SplitPipeline,
+    SplitPipelineConfig, ToppraParameterizerStage, WorldScene,
+};
+
+fn spawn_dual_rate(
+    scene: WorldScene,
+    q_init: Configuration,
+    q_goal: Configuration,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let model = scene.model().clone();
+    let env = scene.env().clone();
+    let dof = model.dof();
+
+    let (mut rt, planner) = SplitPipeline::spawn(
+        scene,
+        q_init,
+        NullPerception,
+        LookaheadTrajectoryMonitor::default(),
+        RrtGlobalPlannerStage::default(),
+        ToppraParameterizerStage::default(),
+        CbfSafetyFilter::new(&model, &env, ReactiveServoConfig::default(), 8.0),
+        RingCommandSink::with_capacity(1024, dof),
+        SplitPipelineConfig {
+            planner_period: Duration::from_millis(20),
+            integrate_state: true,
+            clamp_to_limits: true,
+        },
+    )?;
+
+    planner.set_goal(PipelineGoal::JointTarget(q_goal))?;
+    rt.tick(0.001)?; // 1 kHz hard-RT tick (0 heap allocations)
+    planner.shutdown();
+    Ok(())
+}
+```
+
 ---
 
 ## 3. Desktop Engineering Studio Guide (`apps/visualizer`)

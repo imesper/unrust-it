@@ -19,6 +19,7 @@ This reference maps every file in the workspace and walks through the five prima
 | [`src/control.rs`](../crates/unrust-it/src/control.rs) | `ServoTarget`, `ReactiveServoConfig`, `ReactiveServoController::step` | 1 kHz differential IK + closed-chain stabilization + priority-weighted Dykstra QP-CBF + tangential curl |
 | [`src/planner.rs`](../crates/unrust-it/src/planner.rs) | `Target`, `PathPlanner`, `RrtPlanner`, `ApproachTarget`, `CoarsePlannerMode`, `TwoStagePlanConfig`, `TwoStageApproachPlanner` | Flat-arena bidirectional RRT-Connect + shortcutting, and Stage-1/Stage-2 close-proximity planner |
 | [`src/scene.rs`](../crates/unrust-it/src/scene.rs) | `WorldScene`, `ObstacleHandle`, `ObstacleOptions`, `EsdfConfig`, `SceneError` | Unified owner keeping `MultiRobotModel`, `CollisionEnvironment` BVH/rules, and dirty-region `EsdfGridF32` synchronized |
+| [`src/pipeline.rs`](../crates/unrust-it/src/pipeline.rs) | `TripleBuffer`, `SyncPipeline`, `SplitPipeline`, `RtPipelineHandle`, `PlannerHandle`, stage traits & built-ins | Deterministic single-thread runner and wait-free 1 kHz RT + background planner split |
 | [`src/batch.rs`](../crates/unrust-it/src/batch.rs) | `FlatRobotModelF32`, `EsdfGridF32`, `BatchRolloutBackend`, `CpuSimdBatchBackend`, `WgpuBatchBackend`, `GpuRobotContext`, `BatchIkSolver`, `BatchMppiOptimizer` | $B \times H$ evaluation via `wide::f32x8` + `rayon` and persistent `wgpu` storage buffers |
 | [`src/rollout.wgsl`](../crates/unrust-it/src/rollout.wgsl) | Compute shaders `fk_main` and `collision_main` (`@workgroup_size(64)`) | WebGPU-portable: strictly $\le 8$ storage buffers (`64`-link static local arrays) |
 
@@ -179,3 +180,17 @@ sequenceDiagram
 1. **World Open/Save (`File ▾`)**: `WorldSpec::load_file(path)` parses `.toml` or `.json` and records `base_dir` so relative URDF/SRDF file paths resolve cleanly in `WorldSpec::compile()` (core `unrust-it-io` runtime) or `world_spec_to_workcell_spec()` (`apps/visualizer` Studio).
 2. **Trajectory Import (`Import Trajectories`)**: `TrajectorySetSpec::load_file(path)` parses multi-robot ordered trajectories with `frames` and nested `subframes`. `resolve_trajectory_set_for_workcell()` delegates to `resolve_trajectory_set_with_model()` to evaluate `ReferenceFrame::{World, RobotBase, ModelFrame, Workpiece}` transforms, TCP inheritance, and `time_offset_s < 0` (pre-parent) vs `time_offset_s >= 0` (post-parent) ordering.
 3. **3D Preview & Masked IK + QP-CBF Evaluation**: `build_imported_frame_markers()` populates `SceneHighlights.imported_frames` (rendering axis triads, role-colored spheres, parent-child connectors, and sequence polylines in `extract.rs`). `evaluate_imported_trajectory_set()` solves per-robot masked subgroup IK (`BatchIkSolver::solve_collision_free_masked` with DLS fallback) over executable waypoints, interpolates smooth reference trajectories, and optionally runs `ReactiveServoController::step_joint_reference()` before producing `PlaybackTrajectory` for playback and clearance plotting.
+
+---
+
+### Flow 7 — Composable Dual-Rate Pipeline (`SyncPipeline` & `SplitPipeline`)
+
+```mermaid
+flowchart LR
+    BG["Background Thread (1–50 Hz)<br/>PerceptionIngest -> LookaheadTrajectoryMonitor<br/>-> GlobalPlannerStage -> ToppraParameterizerStage"] -->|Wait-Free TripleBufferPacket| RT["1 kHz Hard-RT Thread (RtPipelineHandle::tick)<br/>ActiveTrajectory::sample_into -> CbfSafetyFilter<br/>-> CommandSink (0 Heap Allocs)"]
+    RT -->|Wait-Free TripleBufferTelemetry| BG
+```
+
+1. **Background Cycle (Planner Thread or Synchronous Step)**: Runs `PerceptionIngest::ingest(&mut scene, time_s)` and checks `TrajectoryMonitor::check_horizon` over `[world_time_s, world_time_s + lookahead_s]` in `GeometryTier::Convex`.
+2. **Invalidation & Replan**: Whenever no trajectory exists or `HorizonStatus::Invalidated` fires (e.g., an obstacle added via `PlannerHandle::mutate_scene` or perception blocks the lookahead corridor), `GlobalPlannerStage::plan_waypoints` + `TimeParameterizerStage::parameterize` generate a collision-free `ActiveTrajectory` starting at the latest RT state and publish `(ActiveTrajectory, CollisionEnvironment)` atomically into `TripleBufferProducer<RtControlPacket>`.
+3. **1 kHz Hard-RT Tick (`RtPipelineHandle::tick`)**: Swaps `TripleBufferConsumer` with an atomic `u8` operation (zero allocations, zero drops), evaluates `sample_into`, runs `ReactiveSafetyFilter::filter` (`ReactiveServoController::step_joint_reference`), calls `CommandSink::send_command`, integrates optional plant state, and writes `RtTelemetrySnapshot` back in place via `copy_from_slice`.

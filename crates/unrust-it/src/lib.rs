@@ -28,6 +28,7 @@
 //! - [`control`]: 1 kHz `ReactiveServoController` with priority-weighted QP-CBF, tangential curl, and velocity dampers.
 //! - [`planner`]: Bidirectional `RrtPlanner` and two-stage close-proximity `TwoStageApproachPlanner`.
 //! - [`scene`]: Unified [`WorldScene`] owner with generational [`ObstacleHandle`]s and dirty-region ESDF sync.
+//! - [`pipeline`]: Composable [`SyncPipeline`] and lock-free dual-rate [`SplitPipeline`] (`RtPipelineHandle` + `PlannerHandle`).
 //! - [`batch`]: `FlatRobotModelF32`, `EsdfGridF32`, `BatchIkSolver`, `BatchMppiOptimizer`, SIMD/GPU backends.
 //!
 //! # Feature Flags
@@ -87,6 +88,7 @@ pub mod collision;
 pub mod control;
 pub mod kinematics;
 pub mod manifold;
+pub mod pipeline;
 pub mod planner;
 pub mod robot;
 pub mod scene;
@@ -111,6 +113,15 @@ pub use manifold::{ClosedChainGraspConstraint, ConstraintManifold};
 pub use planner::{
     ApproachTarget, CoarsePlannerMode, PathPlanner, PlannerError, RrtPlanner, Target,
     TwoStageApproachPlanner, TwoStagePlanConfig, TwoStagePlanResult,
+};
+pub use pipeline::{
+    ActiveTrajectory, CallbackPerception, CbfSafetyFilter, CommandSink, GlobalPlannerStage,
+    HorizonStatus, LookaheadTrajectoryMonitor, NullCommandSink, NullPerception, PerceptionIngest,
+    PipelineError, PipelineGoal, PipelineStatsSnapshot, PlannerHandle, ReactiveSafetyFilter,
+    RecordedCommand, RingCommandSink, RrtGlobalPlannerStage, RtPipelineHandle, RtTickReport,
+    SplitPipeline, SplitPipelineConfig, SyncPipeline, SyncPipelineConfig, TickReport,
+    TimeParameterizerStage, ToppraParameterizerStage, TrajectoryMonitor, TripleBuffer,
+    TripleBufferConsumer, TripleBufferProducer, TwoStageGlobalPlannerStage,
 };
 pub use scene::{EsdfConfig, ObstacleHandle, ObstacleOptions, SceneError, WorldScene};
 pub use robot::{

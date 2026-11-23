@@ -76,11 +76,12 @@ This document tracks all completed engineering phases and commits on `main`, alo
   - `apps/visualizer` Studio integration: `scene/io_bridge.rs`, 3D `ImportedFrameMarker` coordinate triads & connectors, **`Import Trajectories`** toolbar button, **`File ▾`** menu (`Open/Save World`, `Export Sample Trajectories`), and the `IMPORTED TRAJECTORIES` panel card with masked subgroup IK + toggleable `ReactiveServoController::step_joint_reference` QP-CBF safety filtering.
 - **Exit Criteria**: TOML/JSON round-trip serialization, relative URDF/SRDF file loading, multi-robot frame/subframe hierarchy resolution, masked IK + CBF bridge tests, and full 6-command CI verification pass.
 
-#### Milestone 3D — Composable Dual-Rate Pipeline (`unrust_it::pipeline`)
+#### Milestone 3D — Composable Dual-Rate Pipeline (`unrust_it::pipeline`) ✅ Complete
 - **Deliverables**:
-  - Pipeline stage traits (`PerceptionIngest`, `WorldScene`, `TrajectoryMonitor`, `GlobalPlannerStage`, `TimeParameterizerStage`, `ReactiveSafetyFilter`, `CommandSink`).
-  - `SyncPipeline::tick(dt)` deterministic single-thread runner and `SplitPipeline` lock-free `ArcSwap`/triple-buffer 1 kHz hard-RT thread + 1–50 Hz background planner with mid-flight horizon invalidation & automatic replanning.
-- **Exit Criteria**: Determinism test for `SyncPipeline` and simulated dynamic obstacle insertion triggering automatic background replan under `SplitPipeline`.
+  - New [`crates/unrust-it/src/pipeline.rs`](../crates/unrust-it/src/pipeline.rs) module with modular stage traits (`PerceptionIngest`, `TrajectoryMonitor`, `GlobalPlannerStage`, `TimeParameterizerStage`, `ReactiveSafetyFilter`, `CommandSink`) and built-in adapters (`NullPerception`, `CallbackPerception`, `LookaheadTrajectoryMonitor`, `RrtGlobalPlannerStage`, `TwoStageGlobalPlannerStage`, `ToppraParameterizerStage`, `CbfSafetyFilter`, `NullCommandSink`, `RingCommandSink`).
+  - Wait-free SPSC zero-alloc [`TripleBuffer`](../crates/unrust-it/src/pipeline.rs) with pre-allocated control packet and telemetry slots (zero external `tokio`/`arc-swap` dependencies).
+  - [`SyncPipeline::tick(dt)`](../crates/unrust-it/src/pipeline.rs) deterministic single-thread runner and [`SplitPipeline::spawn`](../crates/unrust-it/src/pipeline.rs) separating a zero-alloc 1 kHz RT handle (`RtPipelineHandle`) from a 1–50 Hz background planner & perception worker (`PlannerHandle`).
+- **Exit Criteria**: Bit-for-bit `SyncPipeline` determinism & dynamic obstacle replanning tests, `SplitPipeline` mid-flight horizon invalidation & automatic background replanning test, and strict 0-heap-allocation `RtPipelineHandle::tick` verification in `zero_alloc_rt.rs`.
 
 ---
 
